@@ -16,8 +16,8 @@ int main(void) {
         printf("I2C device failed to open\r\n");
         return 0;
     }
-    nanosleep(&((struct timespec){.tv_sec = 0, .tv_nsec = 150 * 1000 * 1000}), NULL); // Short delay Ensure the normal response of the lower function                                                  //Short delay Ensure the normal response of the lower function
-    snprintf(IPSource, sizeof(IPSource), "%s", GetIpAddress());                                                             // Get IP address
+    nanosleep(&((struct timespec){.tv_sec = 0, .tv_nsec = 150 * 1000 * 1000}), NULL); // Short delay Ensure the normal response of the lower function
+    snprintf(IPSource, sizeof(IPSource), "%s", GetIpAddress()); // Get IP address
     while (1) {
         LCD_Display(symbol, IPSource);
         sleep(3);

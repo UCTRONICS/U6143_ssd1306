@@ -1,9 +1,7 @@
 #include <stdio.h>
-#include <string.h>
 #include <sys/sysinfo.h>
 #include <sys/vfs.h>
 #include "ssd1306_i2c.h"
-#include <sys/types.h>
 #include <sys/socket.h>
 #include <sys/ioctl.h>
 #include <netinet/in.h>
@@ -13,7 +11,6 @@
 #include <sys/ioctl.h>
 #include <linux/i2c-dev.h>
 #include <fcntl.h>
-#include <time.h>
 #include "oled.h"
 
 int i2c_fd;
@@ -56,7 +53,9 @@ double ObtainTemperature(void) {
         sscanf(buff, "%lf", &temp);
         fclose(fd);
     }
-    return TEMPERATURE_TYPE == FAHRENHEIT ? temp / 1000 * 1.8 + 32 : temp / 1000;
+    return TEMPERATURE_TYPE == CELSIUS
+        ? temp / 1000.0
+        : temp / 1000.0 * 1.8 + 32.0;
 }
 
 /*
@@ -64,62 +63,37 @@ double ObtainTemperature(void) {
  */
 void LCD_DisplayCpuMemory(void) {
     struct sysinfo s_info   = {0};
-    double Totalram         = 0.0;
-    double freeram          = 0.0;
-    unsigned int value      = 0;
-    char Total[10]          = {0};
+    char total[10]          = {0};
     char free[10]           = {0};
-    char buffer[100]        = {0};
-    char memoryInfo[100]    = {0};
-    if (sysinfo(&s_info) == 0) // Get memory information
-    {
-        FILE *fp = fopen("/proc/meminfo", "r");
-        if (fp == NULL) {
-            return;
-        }
-        while (fgets(buffer, sizeof(buffer), fp)) {
-            if (sscanf(buffer, "%s%u", memoryInfo, &value) != 2) {
-                continue;
-            }
-            if (strcmp(memoryInfo, "MemTotal:") == 0) {
-                Totalram = value / 1024.0 / 1024.0;
-            } else if (strcmp(memoryInfo, "MemFree:") == 0) {
-                freeram = value / 1024.0 / 1024.0;
-            }
-        }
-        fclose(fp);
-        Total[0] = (unsigned char)Totalram + '0';
-        Total[1] = '.';
-        Total[2] = ((unsigned char)(Totalram * 10)) % 10 + '0';
-
-        free[0] = (unsigned char)freeram + '0';
-        free[1] = '.';
-        free[2] = ((unsigned char)(freeram * 10)) % 10 + '0';
-
-        OLED_DisplayCpuMemory(free, Total);
+    if (sysinfo(&s_info) == 0) { // Get memory information
+        double unit     = (s_info.mem_unit > 0) ? (double)s_info.mem_unit : 1.0;
+        double totalRam = ((double)s_info.totalram * unit) / (1024.0 * 1024.0 * 1024.0);
+        double freeRam  = ((double)s_info.freeram  * unit) / (1024.0 * 1024.0 * 1024.0);
+        snprintf(total, sizeof(total), "%.1f", totalRam);
+        snprintf(free, sizeof(free), "%.1f", freeRam);
+        OLED_DisplayCpuMemory(free, total);
     }
 }
 
 /*
  *    LCD displays SD card memory information
  */
+
 void LCD_DisplaySdMemory(void) {
     char usedSize_GB[10] = {0};
     char totalsize_GB[10] = {0};
-    unsigned int MemSize = 0;
-    unsigned long long size = 0;
-    struct statfs diskInfo;
-    statfs("/", &diskInfo);
-    unsigned long long blocksize = diskInfo.f_bsize;                            // The number of bytes per block
-    unsigned long long totalsize = blocksize * diskInfo.f_blocks; // Total number of bytes
-    MemSize = (unsigned int)(totalsize >> 30);
-    snprintf(totalsize_GB, 7, "%d", MemSize);
-    unsigned long long freesize = blocksize * diskInfo.f_bfree; // Now let's figure out how much space we have left
-    size = freesize >> 30;
-    size = MemSize - size;
-    snprintf(usedSize_GB, 7, "%llu", size);
+    struct statfs diskInfo = {0};
+    if (statfs("/", &diskInfo) != 0) {
+        return;
+    }
+    uint64_t blocksize    = diskInfo.f_bsize;
+    uint64_t memSize      = ((blocksize * diskInfo.f_blocks) >> 30);
+    uint64_t free_gb      = (blocksize * diskInfo.f_bfree) >> 30;
+    uint64_t used_gb      = (free_gb < memSize) ? (memSize - free_gb) : 0;
+    snprintf(totalsize_GB, sizeof(totalsize_GB), "%llu", memSize % 1000000000ULL);
+    snprintf(usedSize_GB, sizeof(usedSize_GB), "%llu", used_gb % 1000000000ULL);
 
-    OLED_DisplaySdMemory(MemSize, totalsize_GB, size, usedSize_GB);
+    OLED_DisplaySdMemory((unsigned int)memSize, totalsize_GB, used_gb, usedSize_GB);
 }
 
 /*
@@ -142,13 +116,12 @@ void LCD_Display(unsigned char symbol, char IPSource[20]) {
 }
 
 char *GetIpAddress(void) {
-    int fd                  = 0;
-    struct ifreq ifr        = {0};
-    int symbol              = 0;
     char* unknown_addr      = "0.0.0.0";
+    int symbol              = 0;
+    struct ifreq ifr        = {0};
     ifr.ifr_addr.sa_family  = AF_INET;
-    snprintf(ifr.ifr_name, IFNAMSIZ - 1, IPADDRESS_TYPE);
-    fd = socket(AF_INET, SOCK_DGRAM, 0);
+    snprintf(ifr.ifr_name, IF_NAMESIZE - 1, IPADDRESS_TYPE);
+    int fd = socket(AF_INET, SOCK_DGRAM, 0);
     if (fd) {
         symbol = ioctl(fd, SIOCGIFADDR, &ifr);
         close(fd);
