@@ -122,7 +122,7 @@ char *GetIpAddress(void) {
     ifr.ifr_addr.sa_family  = AF_INET;
     snprintf(ifr.ifr_name, IF_NAMESIZE - 1, IPADDRESS_TYPE);
     int fd = socket(AF_INET, SOCK_DGRAM, 0);
-    if (fd) {
+    if (fd >= 0) {
         symbol = ioctl(fd, SIOCGIFADDR, &ifr);
         close(fd);
     }
