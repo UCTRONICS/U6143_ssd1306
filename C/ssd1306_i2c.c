@@ -23,7 +23,7 @@ int i2cd;
 // Init SSD1306
 void ssd1306_begin(unsigned int i2caddr)
 {
-  unsigned char i2c[20]="/dev/i2c-1";
+  const char i2c[20]="/dev/i2c-1";
   // I2C Init
   i2cd = open(i2c,O_RDWR);
   if (i2cd < 0) 
@@ -65,7 +65,7 @@ void ssd1306_begin(unsigned int i2caddr)
 
 
 //Displays a string of characters
-void OLED_ShowString(unsigned char x,unsigned char y,unsigned char *chr,unsigned char Char_Size)
+void OLED_ShowString(unsigned char x,unsigned char y,char *chr,unsigned char Char_Size)
 {
 	unsigned char j=0;
 	while (chr[j]!='\0')
@@ -243,7 +243,7 @@ void LCD_DisplayTemperature(void)
 {
   unsigned int temp=0;
   FILE * fp;
-  unsigned char  buffer[80] = {0};
+  char  buffer[80] = {0};
   temp=Obaintemperature();                  //Gets the temperature of the CPU
   fp=popen("top -bn1 | grep load | awk '{printf \"%.2f\", $(NF-2)}'","r");    //Gets the load on the CPU
   fgets(buffer, sizeof (buffer),fp);                                    //Read the CPU load
@@ -287,7 +287,7 @@ unsigned char Obaintemperature(void)
     char buff[150] = {0};
     fd = fopen("/sys/class/thermal/thermal_zone0/temp","r");
     fgets(buff,sizeof(buff),fd);
-    sscanf(buff, "%d", &temp);
+    sscanf(buff, "%u", &temp);
     fclose(fd);
     return TEMPERATURE_TYPE == FAHRENHEIT ? temp/1000*1.8+32 : temp/1000;
 
@@ -302,10 +302,10 @@ void LCD_DisPlayCpuMemory(void)
   float Totalram=0.0;
   float freeram=0.0;
   unsigned int value=0;
-  unsigned char Total[10]={0};
-  unsigned char free[10]={0};
-  unsigned char buffer[100]={0};
-  unsigned char famer[100]={0};
+  char Total[10]={0};
+  char free[10]={0};
+  char buffer[100]={0};
+  char famer[100]={0};
   if(sysinfo(&s_info)==0)            //Get memory information
   {
     OLED_ClearLint(2,4);
@@ -334,12 +334,10 @@ void LCD_DisPlayCpuMemory(void)
     Total[0]=(unsigned char)Totalram+'0';
     Total[1]='.';
     Total[2]=((unsigned char)(Totalram*10))%10+'0';
-    Total[3]=='\0';
     
     free[0]=(unsigned char)freeram+'0';
     free[1]='.';
     free[2]=((unsigned char)(freeram*10))%10+'0';
-    free[3]=='\0';
     OLED_ShowString(55,3,free,8); 
     OLED_ShowString(90,3,Total,8); 
   }
