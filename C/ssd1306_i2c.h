@@ -34,15 +34,15 @@ extern int i2cd;
 #define OLED_CMD  0	                 //command
 #define OLED_DATA 1	                //data
 #define SSD1306_I2C_ADDRESS   0x3C	// 011110+SA0+RW - 0x0C    
-#define SSD1306_SWITCHCAPVCC 0x2
+#define SSD1306_SWITCH_CAP_VCC 0x2
 
-#define SSD1306_LCDWIDTH                  128
-#define SSD1306_LCDHEIGHT                 32
+#define SSD1306_LCD_WIDTH                  128
+#define SSD1306_LCD_HEIGHT                 32
 void ssd1306_begin(unsigned int i2caddr);
-void OLED_ShowString(unsigned char x,unsigned char y, char *p,unsigned char Char_Size);
+void OLED_ShowString(unsigned char x,unsigned char y,const char *chr,unsigned char Char_Size);
 void OLED_ShowChar(unsigned char x,unsigned char y,unsigned char chr,unsigned char Char_Size);
 void OLED_Set_Pos(unsigned char x, unsigned char y);
-void OLED_WR_Byte(unsigned dat,unsigned cmd);  
+void OLED_WR_Byte(unsigned char dat,unsigned cmd);  
 void Write_IIC_Data(unsigned char IIC_Data);
 void Write_IIC_Command(unsigned char IIC_Command);
 void OLED_DrawBMP(unsigned char x0, unsigned char y0,unsigned char x1, unsigned char y1,unsigned char BMP[][512],unsigned char);
@@ -56,5 +56,5 @@ void LCD_DisPlayCpuMemory(void);
 void LCD_DisplaySdMemory(void);
 void FirstGetIpAddress(void);
 char* GetIpAddress(void);
-unsigned char Obaintemperature(void);
+double ObtainTemperature(void);
 #endif				/* _SSD1306_I2C_H_ */

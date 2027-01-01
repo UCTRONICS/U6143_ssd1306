@@ -3,7 +3,7 @@
 
 #define PROGMEM
  
-// Standard ASCII 5x7 font Adaf
+// Standard ASCII 5x7 font Adafruit
 
 static const unsigned char font[] PROGMEM = {
         0x00, 0x00, 0x00, 0x00, 0x00,

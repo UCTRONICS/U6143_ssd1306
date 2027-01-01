@@ -15,6 +15,7 @@
 #include <sys/ioctl.h>
 #include <linux/i2c-dev.h>
 #include <fcntl.h>
+#include <time.h>
 
 
 char IPSource[20]={0};
@@ -65,36 +66,33 @@ void ssd1306_begin(unsigned int i2caddr)
 
 
 //Displays a string of characters
-void OLED_ShowString(unsigned char x,unsigned char y,char *chr,unsigned char Char_Size)
+void OLED_ShowString(unsigned char x,unsigned char y,const char *chr,unsigned char Char_Size)
 {
-	unsigned char j=0;
-	while (chr[j]!='\0')
-	{		OLED_ShowChar(x,y,chr[j],Char_Size);
+    for (size_t j = 0; chr[j]!='\0'; j++)
+    {
+		OLED_ShowChar(x,y,chr[j],Char_Size);
 			x+=8;
 		if(x>120){x=0;y+=2;}
-			j++;
 	}
 }
 
 void OLED_ShowChar(unsigned char x,unsigned char y,unsigned char chr,unsigned char Char_Size)
 {      	
-	unsigned char c=0,i=0;	
+	unsigned char c=0;
+	unsigned char i=0;	
 		c=chr-' ';    //Get the offset value	
-		if(x>SSD1306_LCDWIDTH-1){x=0;y=y+2;}
+		if(x>SSD1306_LCD_WIDTH-1){x=0;y=y+2;}
 		if(Char_Size ==16)
 		{
 			OLED_Set_Pos(x,y);	
-			for(i=0;i<8;i++)
-			OLED_WR_Byte(F8X16[c*16+i],OLED_DATA);
+			for(i=0;i<8;i++) OLED_WR_Byte(F8X16[c*16+i],OLED_DATA);
 			OLED_Set_Pos(x,y+1);
-			for(i=0;i<8;i++)
-			OLED_WR_Byte(F8X16[c*16+i+8],OLED_DATA);
+			for(i=0;i<8;i++) OLED_WR_Byte(F8X16[c*16+i+8],OLED_DATA);
 		}
 
 		else {	
 				OLED_Set_Pos(x,y);
-				for(i=0;i<6;i++)
-				OLED_WR_Byte(F6x8[c][i],OLED_DATA);
+				for(i=0;i<6;i++) OLED_WR_Byte(F6x8[c][i],OLED_DATA);
 				
 			}
 }
@@ -114,18 +112,18 @@ unsigned int oled_pow(unsigned char m,unsigned char n)
 //num:(0~4294967295);	 		  
 void OLED_ShowNum(unsigned char x,unsigned char y,unsigned int num,unsigned char len,unsigned char size2)
 {         	
-	unsigned char t,temp;
-	unsigned char enshow=0;						   
-	for(t=0;t<len;t++)
+	unsigned char temp;
+	unsigned char displayEnabled=0;						   
+	for(unsigned char t=0;t<len;t++)
 	{
 		temp=(num/oled_pow(10,len-t-1))%10;
-		if(enshow==0&&t<(len-1))
+		if(displayEnabled==0&&t<(len-1))
 		{
 			if(temp==0)
 			{
 				OLED_ShowChar(x+(size2/2)*t,y,' ',size2);
 				continue;
-			}else enshow=1; 
+			}else displayEnabled=1; 
 		 	 
 		}
 	 	OLED_ShowChar(x+(size2/2)*t,y,temp+'0',size2); 
@@ -141,7 +139,7 @@ void OLED_Set_Pos(unsigned char x, unsigned char y)
 } 
 
 //Write a byte
-void OLED_WR_Byte(unsigned dat,unsigned cmd)
+void OLED_WR_Byte(unsigned char dat,unsigned cmd)
 {
 
 	if(cmd)
@@ -153,7 +151,7 @@ void OLED_WR_Byte(unsigned dat,unsigned cmd)
 		Write_IIC_Command(dat);
 	}
 
-  usleep(500); 
+  nanosleep(&((struct timespec){.tv_sec=0, .tv_nsec=500 * 1000}), NULL); 
 }
 
 //To send data
@@ -174,37 +172,32 @@ void Write_IIC_Command(unsigned char IIC_Command)
 
 
 /***********Display the BMP image  128X32  Starting point coordinates(x,y),The range of x 0~127   The range of y 0~4*****************/
-void OLED_DrawBMP(unsigned char x0, unsigned char y0,unsigned char x1, unsigned char y1,unsigned char BMP[][512],unsigned char symbol)
+void OLED_DrawBMP(unsigned char x0, unsigned char y0,unsigned char x1, unsigned char y1,unsigned char BMP_Array[][512],unsigned char symbol)
 { 	
  unsigned int j=0;
- unsigned char x,y;
-  
-  if(y1%8==0) y=y1/8;      
-  else y=y1/8+1;
-	for(y=y0;y<y1;y++)
+
+	for(uint8_t y=y0;y<y1;y++)
 	{
 		OLED_Set_Pos(x0,y);
-		for(x=x0;x<x1;x++)
+		for(size_t x=x0;x<x1;x++)
 		{      
-			OLED_WR_Byte(BMP[symbol][j++],OLED_DATA);	    	
+			OLED_WR_Byte(BMP_Array[symbol][j++],OLED_DATA);	    	
 		}
 	}
 } 
 
 
-void OLED_DrawPartBMP(unsigned char x0, unsigned char y0,unsigned char x1, unsigned char y1,unsigned char BMP[][512],unsigned char symbol)
+void OLED_DrawPartBMP(unsigned char x0, unsigned char y0,unsigned char x1, unsigned char y1,unsigned char BMP_Array[][512],unsigned char symbol)
 { 	
  unsigned int j=x1*y0;
- unsigned char x,y;
   
-  if(y1%8==0) y=y1/8;      
-  else y=y1/8+1;
-	for(y=y0;y<y1;y++)
+
+	for(uint8_t y=y0;y<y1;y++)
 	{
 		OLED_Set_Pos(x0,y);
-		for(x=x0;x<x1;x++)
+		for(size_t x=x0;x<x1;x++)
 		{      
-			OLED_WR_Byte(BMP[symbol][j++],OLED_DATA);	    	
+			OLED_WR_Byte(BMP_Array[symbol][j++],OLED_DATA);	    	
 		}
 	}
 } 
@@ -213,26 +206,24 @@ void OLED_DrawPartBMP(unsigned char x0, unsigned char y0,unsigned char x1, unsig
 *	Clear specified row
 */
 void OLED_ClearLint(unsigned char x1,unsigned char x2)
-{
-	unsigned char i,n;		    
-	for(i=x1;i<x2;i++)  
+{		    
+	for(uint8_t i=x1;i<x2;i++)  
 	{  
 		OLED_WR_Byte (0xb0+i,OLED_CMD);    //Set page address
 		OLED_WR_Byte (0x00,OLED_CMD);      //Sets the display location - column low address
 		OLED_WR_Byte (0x10,OLED_CMD);      //Sets the display location - column high address 
-		for(n=0;n<128;n++)OLED_WR_Byte(0,OLED_DATA); 
+		for(size_t n=0;n<128;n++)OLED_WR_Byte(0,OLED_DATA); 
 	} 
 }	
 
 void OLED_Clear(void)  
-{  
-	unsigned char i,n;		    
-	for(i=0;i<4;i++)  
+{      
+	for(uint8_t i=0;i<4;i++)  
 	{  
 		OLED_WR_Byte (0xb0+i,OLED_CMD);  
 		OLED_WR_Byte (0x00,OLED_CMD);      
 		OLED_WR_Byte (0x10,OLED_CMD);     
-		for(n=0;n<128;n++)OLED_WR_Byte(0,OLED_DATA); 
+		for(size_t n=0;n<128;n++)OLED_WR_Byte(0,OLED_DATA); 
 	} 
 }
 
@@ -241,20 +232,19 @@ void OLED_Clear(void)
 */
 void LCD_DisplayTemperature(void)
 {
-  unsigned int temp=0;
+  unsigned char temp=0;
   FILE * fp;
   char  buffer[80] = {0};
-  temp=Obaintemperature();                  //Gets the temperature of the CPU
+  temp=(uint8_t)ObtainTemperature();                  //Gets the temperature of the CPU
   fp=popen("top -bn1 | grep load | awk '{printf \"%.2f\", $(NF-2)}'","r");    //Gets the load on the CPU
-  fgets(buffer, sizeof (buffer),fp);                                    //Read the CPU load
-  pclose(fp);
+  if (fp) { fgets(buffer, sizeof (buffer),fp); pclose(fp); }                  //Read the CPU load
   buffer[3]='\0';        
   
   OLED_Clear();                                        //Remove the interface
   OLED_DrawBMP(0,0,128,4,BMP,TEMPERATURE_TYPE);
   if (IP_SWITCH == IP_DISPLAY_OPEN)
   {
-    strcpy(IPSource,GetIpAddress());   //Get the IP address of the device's wireless network card
+    snprintf(IPSource, sizeof(IPSource), "%s", GetIpAddress());   //Get the IP address of the device's wireless network card
     OLED_ShowString(0,0,IPSource,8);          //Send the IP address to the lower machine
   }
   else
@@ -280,15 +270,13 @@ void LCD_DisplayTemperature(void)
   OLED_ShowString(87,3,buffer,8);                        //Display CPU load
 }
 
-unsigned char Obaintemperature(void)
+double ObtainTemperature(void)
 {
     FILE *fd;
-    unsigned int temp;
+    double temp;
     char buff[150] = {0};
     fd = fopen("/sys/class/thermal/thermal_zone0/temp","r");
-    fgets(buff,sizeof(buff),fd);
-    sscanf(buff, "%u", &temp);
-    fclose(fd);
+    if (fd) { fgets(buff,sizeof(buff),fd); sscanf(buff, "%lf", &temp); fclose(fd); }  
     return TEMPERATURE_TYPE == FAHRENHEIT ? temp/1000*1.8+32 : temp/1000;
 
 }
@@ -299,13 +287,13 @@ unsigned char Obaintemperature(void)
 void LCD_DisPlayCpuMemory(void)
 {
   struct sysinfo s_info;
-  float Totalram=0.0;
-  float freeram=0.0;
+  double Totalram=0.0;
+  double freeram=0.0;
   unsigned int value=0;
   char Total[10]={0};
   char free[10]={0};
   char buffer[100]={0};
-  char famer[100]={0};
+  char memoryInfo[100]={0};
   if(sysinfo(&s_info)==0)            //Get memory information
   {
     OLED_ClearLint(2,4);
@@ -317,15 +305,15 @@ void LCD_DisPlayCpuMemory(void)
     }
     while(fgets(buffer,sizeof(buffer),fp))
     {
-      if(sscanf(buffer,"%s%u",famer,&value)!=2)
+      if(sscanf(buffer,"%s%u",memoryInfo,&value)!=2)
       {
 	continue;
       }
-      if(strcmp(famer,"MemTotal:")==0)
+      if(strcmp(memoryInfo,"MemTotal:")==0)
       {
 	Totalram=value/1024.0/1024.0;
       }
-      else if(strcmp(famer,"MemFree:")==0)
+      else if(strcmp(memoryInfo,"MemFree:")==0)
       {
 	freeram=value/1024.0/1024.0;
       }
@@ -349,10 +337,10 @@ void LCD_DisPlayCpuMemory(void)
 */
 void LCD_DisplaySdMemory(void)
 {
-  char usedsize_GB[10]={0};
+  char usedSize_GB[10]={0};
   char totalsize_GB[10]={0};
   unsigned int MemSize=0;
-  unsigned int size=0;
+  unsigned long long size=0;
   struct statfs diskInfo;
   statfs("/",&diskInfo);
   OLED_ClearLint(2,4);
@@ -378,18 +366,18 @@ void LCD_DisplaySdMemory(void)
 	unsigned long long freesize = blocksize*diskInfo.f_bfree; //Now let's figure out how much space we have left
   size=freesize>>30;
   size=MemSize-size;
-  snprintf(usedsize_GB,7,"%d",size);
+  snprintf(usedSize_GB,7,"%llu",size);
   if(size>0&&size<10)
   {
-    OLED_ShowString(65,3,usedsize_GB,8); 
+    OLED_ShowString(65,3,usedSize_GB,8); 
   }
   else if(size>=10&&size<100)
   {
-    OLED_ShowString(58,3,usedsize_GB,8);     
+    OLED_ShowString(58,3,usedSize_GB,8);     
   }
   else
   {
-    OLED_ShowString(55,3,usedsize_GB,8); 
+    OLED_ShowString(55,3,usedSize_GB,8); 
   }
 }
 
@@ -417,7 +405,7 @@ void LCD_Display(unsigned char symbol)
 
 void FirstGetIpAddress(void)
 {
-  strcpy(IPSource,GetIpAddress());     
+  snprintf(IPSource,sizeof(IPSource),"%s",GetIpAddress());     
 }
 
 char* GetIpAddress(void)
@@ -431,7 +419,7 @@ char* GetIpAddress(void)
       /* I want to get an IPv4 IP address */
       ifr.ifr_addr.sa_family = AF_INET;
       /* I want IP address attached to "eth0" */
-      strncpy(ifr.ifr_name, "eth0", IFNAMSIZ-1);
+      snprintf(ifr.ifr_name, IFNAMSIZ-1, "eth0");
       symbol=ioctl(fd, SIOCGIFADDR, &ifr);
       close(fd);
       if(symbol==0)
@@ -450,7 +438,7 @@ char* GetIpAddress(void)
         /* I want to get an IPv4 IP address */
         ifr.ifr_addr.sa_family = AF_INET;
         /* I want IP address attached to "wlan0" */
-        strncpy(ifr.ifr_name, "wlan0", IFNAMSIZ-1);
+        snprintf(ifr.ifr_name, IFNAMSIZ-1, "wlan0");
         symbol=ioctl(fd, SIOCGIFADDR, &ifr);
         close(fd);    
         if(symbol==0)

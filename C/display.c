@@ -4,6 +4,7 @@ Demo for ssd1306 i2c driver for  Raspberry Pi
 #include <stdio.h>
 #include "ssd1306_i2c.h"
 #include <unistd.h>
+#include <time.h>
 
 
 
@@ -16,7 +17,7 @@ int main(void)
         printf("I2C device failed to open\r\n");
         return 0;
     }
-    usleep(150*1000);                                                  //Short delay Ensure the normal response of the lower function
+    nanosleep(&((struct timespec){ .tv_sec = 0, .tv_nsec = 150 * 1000 * 1000 }), NULL);                                                  //Short delay Ensure the normal response of the lower function                                                  //Short delay Ensure the normal response of the lower function
     FirstGetIpAddress();                        //Get IP address
     while(1)
     {
