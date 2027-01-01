@@ -1,4 +1,5 @@
 #include <stdint.h>
+#include <stdio.h>
 #include <time.h>
 #include "bmp.h"
 #include "oled_fonts.h"
@@ -182,7 +183,7 @@ static inline void OLED_Clear(void) {
     }
 }
 
-static inline void OLED_DisplayTemperature(char IPSource[20], unsigned char temp, const char buffer[80], uint8_t tempType) {
+static inline void OLED_DisplayTemperature(char IPSource[20], unsigned char temp, const char cpuLoad[10], uint8_t tempType, char* (*GetIpAddress)(void)) {
     OLED_Clear(); // Remove the interface
     OLED_DrawBMP(0, 0, 128, 4, BMP, tempType);
     if (IP_SWITCH == IP_DISPLAY_OPEN) {
@@ -202,7 +203,7 @@ static inline void OLED_DisplayTemperature(char IPSource[20], unsigned char temp
     } else {
         OLED_ShowChar(66, 3, temp + '0', 8);
     }
-    OLED_ShowString(87, 3, buffer, 8); // Display CPU load
+    OLED_ShowString(87, 3, cpuLoad, 8); // Display CPU load
 }
 
 static inline void OLED_DisplayCpuMemory(const char free[10], const char Total[10]) {

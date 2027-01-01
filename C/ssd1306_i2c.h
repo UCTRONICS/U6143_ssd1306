@@ -23,6 +23,6 @@ void ssd1306_begin(unsigned int i2caddr);
 void LCD_Display(unsigned char symbol, char IPSource[20]);
 void LCD_DisplayCpuMemory(void);
 void LCD_DisplaySdMemory(void);
-char *GetIpAddress(void);
+char* GetIpAddress(void);
 double ObtainTemperature(void);
 #endif /* _SSD1306_I2C_H_ */

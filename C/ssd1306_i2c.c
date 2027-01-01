@@ -1,17 +1,17 @@
+#include <fcntl.h>
+#include <stdlib.h>
 #include <stdio.h>
-#include <sys/sysinfo.h>
-#include <sys/vfs.h>
-#include "ssd1306_i2c.h"
-#include <sys/socket.h>
-#include <sys/ioctl.h>
-#include <netinet/in.h>
-#include <net/if.h>
+#include <string.h>
 #include <unistd.h>
 #include <arpa/inet.h>
-#include <sys/ioctl.h>
 #include <linux/i2c-dev.h>
-#include <fcntl.h>
+#include <net/if.h>
+#include <netinet/in.h>
+#include <sys/ioctl.h>
+#include <sys/socket.h>
+#include <sys/vfs.h>
 #include "oled.h"
+#include "ssd1306_i2c.h"
 
 int i2c_fd;
 
@@ -32,16 +32,20 @@ void ssd1306_begin(unsigned int i2caddr) {
  *        LCD displays CPU temperature and other information
  */
 void LCD_DisplayTemperature(char IPSource[20]) {
-    char buffer[80]     = {0};
-    unsigned char temp  = (uint8_t)ObtainTemperature();                                                                                // Gets the temperature of the CPU
-    FILE *fp            = popen("top -bn1 | grep load | awk '{printf \"%.2f\", $(NF-2)}'", "r"); // Gets the load on the CPU
-    if (fp) {
-        fgets(buffer, sizeof(buffer), fp);
-        pclose(fp);
-    } // Read the CPU load
-    buffer[3] = '\0';
+    char totalLoad[10]  = {0};
+    double loadavg[1]   = {0};
+    unsigned char temp  = (uint8_t)ObtainTemperature(); 
+    long nproc          = sysconf(_SC_NPROCESSORS_CONF);
+    if (nproc > 0) {
+        getloadavg(loadavg, 1);
+        snprintf(
+            totalLoad,
+            sizeof(totalLoad),
+            "%ld",
+            (long)((loadavg[0] / (double)nproc) * 100.0));
+    }
 
-    OLED_DisplayTemperature(IPSource, temp, buffer, TEMPERATURE_TYPE);
+    OLED_DisplayTemperature(IPSource, temp, totalLoad, TEMPERATURE_TYPE, GetIpAddress);
 }
 
 double ObtainTemperature(void) {
@@ -62,17 +66,31 @@ double ObtainTemperature(void) {
  *    LCD displays CPU memory and other information
  */
 void LCD_DisplayCpuMemory(void) {
-    struct sysinfo s_info   = {0};
-    char total[10]          = {0};
-    char free[10]           = {0};
-    if (sysinfo(&s_info) == 0) { // Get memory information
-        double unit     = (s_info.mem_unit > 0) ? (double)s_info.mem_unit : 1.0;
-        double totalRam = ((double)s_info.totalram * unit) / (1024.0 * 1024.0 * 1024.0);
-        double freeRam  = ((double)s_info.freeram  * unit) / (1024.0 * 1024.0 * 1024.0);
-        snprintf(total, sizeof(total), "%.1f", totalRam);
-        snprintf(free, sizeof(free), "%.1f", freeRam);
-        OLED_DisplayCpuMemory(free, total);
+    unsigned long long total_kb = 0;
+    uint64_t avail_kb   = 0;
+    uint64_t free_kb    = 0;
+    unsigned long long val_kb = 0;
+    char free_str[16]   = {0};
+    char total_str[16]  = {0};
+
+    FILE *fd = fopen("/proc/meminfo", "r");
+    if (fd) {
+        char key[64];
+        char unit[32];
+        while (fscanf(fd, "%63s %llu %31s", key, &val_kb, unit) == 3) {
+            if (strcmp(key, "MemTotal:") == 0)            total_kb = val_kb;
+            else if (strcmp(key, "MemAvailable:") == 0) avail_kb = val_kb;
+            else if (strcmp(key, "MemFree:") == 0)      free_kb  = val_kb;
+        }
+        fclose(fd);
     }
+    if (total_kb == 0) return;
+    double avail_eff_gb = (double)(avail_kb ? avail_kb : free_kb) / 1048576.0;
+    double total_gb     = (double)total_kb / 1048576.0;
+    snprintf(free_str,  sizeof(free_str),  "%.1f", avail_eff_gb);
+    snprintf(total_str, sizeof(total_str), "%.1f", total_gb);
+
+    OLED_DisplayCpuMemory(free_str, total_str);
 }
 
 /*
@@ -115,7 +133,7 @@ void LCD_Display(unsigned char symbol, char IPSource[20]) {
     }
 }
 
-char *GetIpAddress(void) {
+char* GetIpAddress(void) {
     char* unknown_addr      = "0.0.0.0";
     int symbol              = 0;
     struct ifreq ifr        = {0};
