@@ -83,7 +83,7 @@ void LCD_DisplaySdMemory(void) {
     char usedSize_GB[10] = {0};
     char totalsize_GB[10] = {0};
     struct statfs diskInfo = {0};
-    if (statfs("/", &diskInfo) != 0) {
+    if (statfs("/host", &diskInfo) != 0) {
         return;
     }
     uint64_t blocksize    = diskInfo.f_bsize;
