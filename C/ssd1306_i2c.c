@@ -13,7 +13,6 @@
 #include <unistd.h>
 #include <arpa/inet.h>
 #include <sys/ioctl.h>
-#include <linux/i2c.h>
 #include <linux/i2c-dev.h>
 #include <fcntl.h>
 
@@ -22,11 +21,8 @@ char IPSource[20]={0};
 int i2cd;
 
 // Init SSD1306
-void ssd1306_begin(unsigned int vccstate, unsigned int i2caddr)
+void ssd1306_begin(unsigned int i2caddr)
 {
-  unsigned char count=0;
-  FILE* fp;
-  unsigned char buffer[20]={0};
   unsigned char i2c[20]="/dev/i2c-1";
   // I2C Init
   i2cd = open(i2c,O_RDWR);
@@ -245,7 +241,6 @@ void OLED_Clear(void)
 */
 void LCD_DisplayTemperature(void)
 {
-  unsigned char symbol=0;
   unsigned int temp=0;
   FILE * fp;
   unsigned char  buffer[80] = {0};
