@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 #include <arpa/inet.h>
 #include <linux/i2c-dev.h>
@@ -29,23 +30,22 @@ void ssd1306_begin(unsigned int i2caddr) {
 }
 
 /*
- *        LCD displays CPU temperature and other information
+ *  LCD displays CPU temperature and other information
  */
-void LCD_DisplayTemperature(char IPSource[20]) {
-    char totalLoad[10]  = {0};
-    double loadavg[1]   = {0};
-    unsigned char temp  = (uint8_t)ObtainTemperature(); 
-    long nproc          = sysconf(_SC_NPROCESSORS_CONF);
-    if (nproc > 0) {
-        getloadavg(loadavg, 1);
+void LCD_DisplayTemperature() {
+    char proc_status[80]    = {0};
+    double loadavg[1]       = {0};
+    long nproc              = sysconf(_SC_NPROCESSORS_CONF);
+    if (nproc > 0 && getloadavg(loadavg, 1) == 1) {
         snprintf(
-            totalLoad,
-            sizeof(totalLoad),
-            "%ld",
-            (long)((loadavg[0] / (double)nproc) * 100.0));
+            proc_status,
+            sizeof(proc_status),
+            "CPU: %.1f'C %.1f%%",
+            ObtainTemperature(),
+            ((loadavg[0] / (double)nproc) * 100.0)
+        );
     }
-
-    OLED_DisplayTemperature(IPSource, temp, totalLoad, TEMPERATURE_TYPE, GetIpAddress);
+    OLED_DisplayFullScreen(GetIpAddress(), proc_status, cpu);
 }
 
 double ObtainTemperature(void) {
@@ -57,9 +57,11 @@ double ObtainTemperature(void) {
         sscanf(buff, "%lf", &temp);
         fclose(fd);
     }
-    return TEMPERATURE_TYPE == CELSIUS
+    double temp_final = TEMPERATURE_TYPE == CELSIUS
         ? temp / 1000.0
         : temp / 1000.0 * 1.8 + 32.0;
+
+    return (temp == 0.0) ? temp : temp_final;
 }
 
 /*
@@ -67,18 +69,16 @@ double ObtainTemperature(void) {
  */
 void LCD_DisplayCpuMemory(void) {
     unsigned long long total_kb = 0;
+    unsigned long long val_kb   = 0;
     uint64_t avail_kb   = 0;
     uint64_t free_kb    = 0;
-    unsigned long long val_kb = 0;
-    char free_str[16]   = {0};
-    char total_str[16]  = {0};
-
-    FILE *fd = fopen("/proc/meminfo", "r");
+    char mem_str[80]    = {0};
+    FILE *fd            = fopen("/proc/meminfo", "r");
     if (fd) {
         char key[64];
         char unit[32];
         while (fscanf(fd, "%63s %llu %31s", key, &val_kb, unit) == 3) {
-            if (strcmp(key, "MemTotal:") == 0)            total_kb = val_kb;
+            if (strcmp(key, "MemTotal:") == 0)          total_kb = val_kb;
             else if (strcmp(key, "MemAvailable:") == 0) avail_kb = val_kb;
             else if (strcmp(key, "MemFree:") == 0)      free_kb  = val_kb;
         }
@@ -87,10 +87,13 @@ void LCD_DisplayCpuMemory(void) {
     if (total_kb == 0) return;
     double avail_eff_gb = (double)(avail_kb ? avail_kb : free_kb) / 1048576.0;
     double total_gb     = (double)total_kb / 1048576.0;
-    snprintf(free_str,  sizeof(free_str),  "%.1f", avail_eff_gb);
-    snprintf(total_str, sizeof(total_str), "%.1f", total_gb);
+    snprintf(mem_str,
+        sizeof(mem_str), 
+        "RAM: %.2f/%.2f GB",
+        (total_gb - avail_eff_gb),
+        total_gb);
 
-    OLED_DisplayCpuMemory(free_str, total_str);
+    OLED_DisplayLowerScreen(mem_str, mem);
 }
 
 /*
@@ -98,35 +101,62 @@ void LCD_DisplayCpuMemory(void) {
  */
 
 void LCD_DisplaySdMemory(void) {
-    char usedSize_GB[10] = {0};
-    char totalsize_GB[10] = {0};
+    char disk_statusGB[80] = {0};
     struct statfs diskInfo = {0};
-    if (statfs("/host", &diskInfo) != 0) {
+    if (statfs("/", &diskInfo) != 0) {
         return;
     }
     uint64_t blocksize    = diskInfo.f_bsize;
     uint64_t memSize      = ((blocksize * diskInfo.f_blocks) >> 30);
     uint64_t free_gb      = (blocksize * diskInfo.f_bfree) >> 30;
     uint64_t used_gb      = (free_gb < memSize) ? (memSize - free_gb) : 0;
-    snprintf(totalsize_GB, sizeof(totalsize_GB), "%llu", memSize % 1000000000ULL);
-    snprintf(usedSize_GB, sizeof(usedSize_GB), "%llu", used_gb % 1000000000ULL);
+    snprintf(
+        disk_statusGB,
+        sizeof(disk_statusGB),
+        "Disk: %llu / %llu GB",
+        used_gb % 1000000000ULL,
+        memSize % 1000000000ULL);
 
-    OLED_DisplaySdMemory((unsigned int)memSize, totalsize_GB, used_gb, usedSize_GB);
+    OLED_DisplayLowerScreen(disk_statusGB, disk);
+}
+
+void LCD_DisplayUptime(void) {
+    char uptime_str[30] = {0};
+    struct timespec ts;
+    if (clock_gettime(CLOCK_BOOTTIME, &ts) != 0) {
+        return;
+    }
+    long seconds = ts.tv_sec;
+    long days = seconds / 86400;
+    long hours = (seconds % 86400) / 3600;
+    long mins = (seconds % 3600) / 60;
+    snprintf(
+        uptime_str,
+        sizeof(uptime_str),
+        "UP: %ldd %ldh %ldm",
+        (days > 0) ? days : 0,
+        hours,
+        mins);
+
+    OLED_DisplayLowerScreen(uptime_str, uptime);
 }
 
 /*
  *According to the information
  */
-void LCD_Display(unsigned char symbol, char IPSource[20]) {
+void LCD_Display(oled_display_t symbol) {
     switch (symbol) {
-    case 0:
-        LCD_DisplayTemperature(IPSource);
+    case cpu:
+        LCD_DisplayTemperature();
         break;
-    case 1:
+    case mem:
         LCD_DisplayCpuMemory();
         break;
-    case 2:
+    case disk:
         LCD_DisplaySdMemory();
+        break;
+    case uptime:
+        LCD_DisplayUptime();
         break;
     default:
         break;

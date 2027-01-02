@@ -4,6 +4,7 @@ This library just support 128X32 lcd with i2c interface;
 *********************************************************************/
 #ifndef SSD1306_I2C_H_
 #define SSD1306_I2C_H_
+#include "bmp.h"
 
 extern int i2c_fd;
 
@@ -20,7 +21,7 @@ extern int i2c_fd;
 /**********Select display network IP type**************/
 
 void ssd1306_begin(unsigned int i2caddr);
-void LCD_Display(unsigned char symbol, char IPSource[20]);
+void LCD_Display(oled_display_t symbol);
 void LCD_DisplayCpuMemory(void);
 void LCD_DisplaySdMemory(void);
 char* GetIpAddress(void);

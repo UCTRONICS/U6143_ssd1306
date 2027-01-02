@@ -1,8 +1,8 @@
 Target		= display
-CXX         	= gcc
+CXX			= gcc
 ODIR		= obj
-SRC		=$(wildcard *.c)
-DIR		=$(notdir $(SRC))
+SRC			=$(wildcard *.c)
+DIR			=$(notdir $(SRC))
 OBJ 		= $(patsubst %.c, %.o, $(DIR))
 $(Target): $(OBJ)
 	$(CXX) $^ -o $@ -g -rdynamic 
